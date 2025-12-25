@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local Chat API Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        input, button, textarea {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .response {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Local Chat API Test</h1>
+        
+        <div class="section">
+            <h2>Register User</h2>
+            <input type="text" id="alias" placeholder="Enter alias">
+            <button onclick="registerUser()">Register</button>
+            <div id="registerResult" class="response"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Get Online Users</h2>
+            <button onclick="getOnlineUsers()">Get Users</button>
+            <div id="usersResult" class="response"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Send Message</h2>
+            <input type="number" id="chatId" placeholder="Chat ID">
+            <input type="number" id="userId" placeholder="User ID">
+            <input type="text" id="messageContent" placeholder="Message content">
+            <button onclick="sendMessage()">Send Message</button>
+            <div id="messageResult" class="response"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Get Chat Messages</h2>
+            <input type="number" id="getChatId" placeholder="Chat ID">
+            <button onclick="getChatMessages()">Get Messages</button>
+            <div id="messagesResult" class="response"></div>
+        </div>
+        
+        <div class="section">
+            <h2>Create Group Chat</h2>
+            <input type="text" id="chatName" placeholder="Chat name">
+            <input type="text" id="userIds" placeholder="User IDs (comma separated)">
+            <button onclick="createGroupChat()">Create Group</button>
+            <div id="groupResult" class="response"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        
+        async function registerUser() {
+            const alias = document.getElementById('alias').value;
+            if (!alias) {
+                alert('Please enter an alias');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/users`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ alias })
+                });
+                
+                const data = await response.json();
+                document.getElementById('registerResult').innerHTML = 
+                    response.ok ? 
+                    `<span class="success">Success: ${JSON.stringify(data, null, 2)}</span>` : 
+                    `<span class="error">Error: ${JSON.stringify(data, null, 2)}</span>`;
+            } catch (error) {
+                document.getElementById('registerResult').innerHTML = 
+                    `<span class="error">Error: ${error.message}</span>`;
+            }
+        }
+        
+        async function getOnlineUsers() {
+            try {
+                const response = await fetch(`${API_BASE}/users`);
+                const data = await response.json();
+                document.getElementById('usersResult').innerHTML = 
+                    response.ok ? 
+                    `<span class="success">${JSON.stringify(data, null, 2)}</span>` : 
+                    `<span class="error">Error: ${JSON.stringify(data, null, 2)}</span>`;
+            } catch (error) {
+                document.getElementById('usersResult').innerHTML = 
+                    `<span class="error">Error: ${error.message}</span>`;
+            }
+        }
+        
+        async function sendMessage() {
+            const chatId = document.getElementById('chatId').value;
+            const userId = document.getElementById('userId').value;
+            const content = document.getElementById('messageContent').value;
+            
+            if (!chatId || !userId || !content) {
+                alert('Please fill all fields');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/chats/messages`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ chatId: parseInt(chatId), userId: parseInt(userId), content })
+                });
+                
+                const data = await response.json();
+                document.getElementById('messageResult').innerHTML = 
+                    response.ok ? 
+                    `<span class="success">Success: ${JSON.stringify(data, null, 2)}</span>` : 
+                    `<span class="error">Error: ${JSON.stringify(data, null, 2)}</span>`;
+            } catch (error) {
+                document.getElementById('messageResult').innerHTML = 
+                    `<span class="error">Error: ${error.message}</span>`;
+            }
+        }
+        
+        async function getChatMessages() {
+            const chatId = document.getElementById('getChatId').value;
+            if (!chatId) {
+                alert('Please enter a chat ID');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/chats/messages/${chatId}`);
+                const data = await response.json();
+                document.getElementById('messagesResult').innerHTML = 
+                    response.ok ? 
+                    `<span class="success">${JSON.stringify(data, null, 2)}</span>` : 
+                    `<span class="error">Error: ${JSON.stringify(data, null, 2)}</span>`;
+            } catch (error) {
+                document.getElementById('messagesResult').innerHTML = 
+                    `<span class="error">Error: ${error.message}</span>`;
+            }
+        }
+        
+        async function createGroupChat() {
+            const name = document.getElementById('chatName').value;
+            const userIdsStr = document.getElementById('userIds').value;
+            
+            if (!name || !userIdsStr) {
+                alert('Please fill all fields');
+                return;
+            }
+            
+            const userIds = userIdsStr.split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
+            
+            try {
+                const response = await fetch(`${API_BASE}/chats/group`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name, userIds })
+                });
+                
+                const data = await response.json();
+                document.getElementById('groupResult').innerHTML = 
+                    response.ok ? 
+                    `<span class="success">Success: ${JSON.stringify(data, null, 2)}</span>` : 
+                    `<span class="error">Error: ${JSON.stringify(data, null, 2)}</span>`;
+            } catch (error) {
+                document.getElementById('groupResult').innerHTML = 
+                    `<span class="error">Error: ${error.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
