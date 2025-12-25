@@ -35,9 +35,42 @@ import GroupAddIcon from '@mui/icons-material/GroupAdd';
 import ExitIcon from '@mui/icons-material/ExitToApp';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PersonIcon from '@mui/icons-material/Person';
+import DescriptionIcon from '@mui/icons-material/Description';
+import FolderIcon from '@mui/icons-material/Folder';
+import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
+import SourceIcon from '@mui/icons-material/Source';
+import TerminalIcon from '@mui/icons-material/Terminal';
 import './App.css';
 
-// Environment variable for API URL
+// IDE Color Helpers
+const WARM_COLORS = ['#b58900', '#cb4b16', '#dc322f', '#d33682']; // Yellow, Orange, Red, Magenta
+const COOL_COLORS = ['#268bd2', '#2aa198', '#6c71c4', '#859900']; // Blue, Cyan, Violet, Green
+const SYNTAX_COLORS = [...WARM_COLORS, ...COOL_COLORS];
+
+// Hash function for deterministic colors/indentation
+const stringHash = (str) => {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+};
+
+const getChatIconColor = (id, type) => {
+  const palette = type === 'group' ? WARM_COLORS : COOL_COLORS;
+  return palette[stringHash(id.toString()) % palette.length];
+};
+
+const getUserSyntaxColor = (userId) => {
+  return SYNTAX_COLORS[stringHash(userId) % SYNTAX_COLORS.length];
+};
+
+const getUserIndentation = (userId) => {
+  // Indentation levels: 0 to 3
+  return stringHash(userId) % 4;
+};
 const API_URL = process.env.REACT_APP_API_URL || 'http://10.144.60.204:5000';
 const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://10.144.60.204:5000';
 
@@ -434,39 +467,34 @@ function ChatApp({ user, onLogout, showSnackbar }) {
 
   return (
     <Box style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppBar position="sticky" style={{ background: '#eee8d5', color: '#073642', boxShadow: 'none', borderBottom: '1px solid #93a1a1', zIndex: 1201 }}>
-        <Toolbar>
-          <IconButton
-            edge="start"
-            color="inherit"
-            onClick={handleBackClick}
-            style={{ marginRight: '1rem' }}
-          >
-            <ArrowBackIcon />
-          </IconButton>
-
-          <Typography variant="h6" style={{ flexGrow: 1 }}>
-            {currentChat ? currentChat.name : 'Local Chat'} - {user.alias}
-          </Typography>
-
-          <IconButton
-            color="inherit"
-            onClick={handleProfileClick}
-            style={{ marginRight: '1rem' }}
-          >
-            <PersonIcon />
-          </IconButton>
-
-          <Button
-            variant="contained"
-            startIcon={<ExitIcon />}
-            onClick={handleLogout}
-            style={{ background: '#dc322f', color: '#fdf6e3' }}
-          >
-            Logout
-          </Button>
-        </Toolbar>
-      </AppBar>
+      <Box style={{
+        height: '40px',
+        background: '#eee8d5', // Sidebar bg
+        display: 'flex',
+        alignItems: 'center',
+        padding: '0 10px',
+        borderBottom: '1px solid #d3d7cf',
+        color: '#586e75',
+        fontSize: '0.9rem',
+        userSelect: 'none'
+      }}>
+        <Box style={{ display: 'flex', gap: '8px' }}>
+          <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#dc322f' }}></span>
+          <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#b58900' }}></span>
+          <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#859900' }}></span>
+        </Box>
+        <Typography variant="caption" style={{ marginLeft: '1rem', fontFamily: 'inherit', fontWeight: 'bold' }}>
+          Local Chat - IDE Mode
+        </Typography>
+        <Box style={{ flexGrow: 1 }} />
+        <Button
+          size="small"
+          onClick={handleLogout}
+          style={{ textTransform: 'none', color: '#586e75', fontFamily: 'inherit', minWidth: 'auto', padding: '0 8px' }}
+        >
+          exit(0)
+        </Button>
+      </Box>
 
       {/* Profile Popup */}
       <Popover
@@ -498,86 +526,111 @@ function ChatApp({ user, onLogout, showSnackbar }) {
       <Box style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         {/* Left Sidebar: Your Chats */}
         <Box style={{
-          width: '320px',
+          width: '48px',
+          background: '#eee8d5',
           borderRight: '1px solid #d3d7cf',
           display: 'flex',
           flexDirection: 'column',
-          backgroundColor: '#eee8d5'
+          alignItems: 'center',
+          paddingTop: '1rem'
         }}>
-          <Box style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #93a1a1', background: '#eee8d5' }}>
-            <Typography variant="h6" style={{ color: '#073642', fontWeight: 'bold', fontSize: '1.1rem' }}>
-              Your Chats
-            </Typography>
-            <Tooltip title="Create Group Chat">
-              <Fab
-                size="small"
-                color="primary"
-                onClick={() => setShowCreateGroupModal(true)}
-                style={{ background: '#268bd2', color: 'white', width: '36px', height: '36px', minHeight: '36px', boxShadow: 'none' }}
-              >
-                <GroupAddIcon fontSize="small" />
-              </Fab>
-            </Tooltip>
+          <Tooltip title="Explorer">
+            <IconButton style={{ color: '#073642', marginBottom: '10px' }}>
+              <SourceIcon />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Search">
+            <IconButton style={{ color: '#93a1a1', marginBottom: '10px' }}>
+              <Box style={{ fontWeight: 'bold', fontSize: '1.2rem' }}>○</Box>
+            </IconButton>
+          </Tooltip>
+        </Box>
+
+        {/* Sidebar: File Explorer */}
+        <Box style={{
+          width: '260px',
+          borderRight: '1px solid #d3d7cf',
+          display: 'flex',
+          flexDirection: 'column',
+          backgroundColor: '#f6f3e8', // Slightly different base2
+          color: '#586e75'
+        }}>
+          <Box style={{
+            padding: '0.5rem 1rem',
+            fontSize: '0.8rem',
+            textTransform: 'uppercase',
+            fontWeight: 'bold',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}>
+            <span>EXPLORER</span>
+            <Box>
+              <IconButton size="small" onClick={() => setShowCreateGroupModal(true)} style={{ padding: 2 }}>
+                <FolderIcon fontSize="small" style={{ fontSize: '1rem' }} /> +
+              </IconButton>
+            </Box>
           </Box>
 
-          <List style={{ flex: 1, overflowY: 'auto', padding: '0.75rem' }}>
-            {chats.length === 0 && (
-              <Box style={{ padding: '2rem', textAlign: 'center', opacity: 0.6 }}>
-                <Typography variant="body2">No chats yet.</Typography>
-                <Typography variant="caption">Start a conversation from the Online Users list.</Typography>
-              </Box>
-            )}
-            {chats.map((chat) => {
-              const unreadCount = unreadMessages[chat.id] || 0;
-              const isSelected = currentChat && currentChat.id === chat.id;
-              return (
-                <ListItemButton
-                  key={chat.id}
-                  onClick={() => loadChat(chat)}
-                  selected={isSelected}
-                  style={{
-                    borderRadius: '10px',
-                    marginBottom: '0.5rem',
-                    background: isSelected ? '#fdf6e3' : 'transparent',
-                    border: isSelected ? '1px solid #268bd2' : '1px solid transparent',
-                    boxShadow: isSelected ? '0 2px 5px rgba(0,0,0,0.05)' : 'none',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <ListItemText
-                    primary={
-                      <Box style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontWeight: isSelected || unreadCount > 0 ? '600' : '500', color: '#2c3e50' }}>
-                          {chat.name}
-                        </span>
-                        {unreadCount > 0 && (
-                          <Badge
-                            badgeContent={unreadCount}
-                            color="error"
-                            sx={{
-                              '& .MuiBadge-badge': {
-                                backgroundColor: '#e74c3c',
-                                color: 'white',
-                                fontSize: '0.7rem',
-                                fontWeight: 'bold'
-                              }
-                            }}
-                          />
-                        )}
-                      </Box>
-                    }
-                    secondary={
-                      chat.type === 'group' && chat.members && (
-                        <Typography variant="caption" color="textSecondary" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
-                          {chat.members.length} members
-                        </Typography>
-                      )
-                    }
-                  />
-                </ListItemButton>
-              );
-            })}
-          </List>
+          <Box style={{ overflowY: 'auto', flex: 1 }}>
+            {/* Open Editors Section (optional mock) */}
+            <Box style={{ marginBottom: '10px' }}>
+              <div style={{ padding: '4px 20px', fontWeight: 'bold', fontSize: '0.8rem', display: 'flex', alignItems: 'center' }}>
+                <span style={{ marginRight: '5px' }}>▼</span> OPEN EDITORS
+              </div>
+              {currentChat && (
+                <div style={{
+                  padding: '4px 20px 4px 30px',
+                  background: '#e6e3d5',
+                  color: '#b58900',
+                  fontSize: '0.9rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  cursor: 'pointer'
+                }}>
+                  <span style={{ marginRight: '6px' }}>×</span>
+                  <InsertDriveFileIcon style={{ fontSize: '0.9rem', marginRight: '5px', color: getChatIconColor(currentChat.id, currentChat.type) }} />
+                  {currentChat.name}
+                </div>
+              )}
+            </Box>
+
+            {/* Chats List */}
+            <Box>
+              <div style={{ padding: '4px 20px', fontWeight: 'bold', fontSize: '0.8rem', display: 'flex', alignItems: 'center' }}>
+                <span style={{ marginRight: '5px' }}>▼</span> WORKSPACE
+              </div>
+              {chats.map(chat => {
+                const isGroup = chat.type === 'group';
+                const Icon = isGroup ? FolderIcon : InsertDriveFileIcon;
+                const color = getChatIconColor(chat.id, chat.type);
+                const unread = unreadMessages[chat.id] || 0;
+
+                return (
+                  <div
+                    key={chat.id}
+                    onClick={() => loadChat(chat)}
+                    style={{
+                      padding: '3px 20px 3px 30px',
+                      background: currentChat?.id === chat.id ? '#e6e3d5' : 'transparent',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      fontSize: '0.9rem',
+                      color: unread ? '#073642' : 'inherit',
+                      fontWeight: unread ? 'bold' : 'normal'
+                    }}
+                  >
+                    <Icon style={{ color: color, fontSize: '1rem', marginRight: '6px' }} />
+                    <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                      {chat.name}{isGroup ? '' : '.msg'}
+                    </span>
+                    {unread > 0 && <span style={{ marginLeft: 'auto', background: '#dc322f', color: 'white', borderRadius: '10px', padding: '0 6px', fontSize: '0.7rem' }}>{unread}</span>}
+                  </div>
+                );
+              })}
+            </Box>
+          </Box>
         </Box>
 
         {/* Right Main Content */}
@@ -585,103 +638,89 @@ function ChatApp({ user, onLogout, showSnackbar }) {
           {currentChat ? (
             // Chat Interface
             <Box style={{ display: 'flex', flexDirection: 'column', flex: 1, height: '100%' }}>
+              {/* Editor Tabs */}
               <Box style={{
-                padding: '0.75rem 1.5rem',
-                borderBottom: '1px solid #93a1a1',
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
                 background: '#eee8d5',
-                height: '64px'
+                borderBottom: '1px solid #d3d7cf'
               }}>
-                <Box>
-                  <Typography variant="h6" style={{ color: '#2c3e50', fontSize: '1.1rem', fontWeight: '600' }}>{currentChat.name}</Typography>
-                  <Typography variant="caption" style={{ color: '#95a5a6' }}>
-                    {currentChat.type === 'private' ? 'Private Conversation' : 'Group Chat'}
-                  </Typography>
-                </Box>
-                <Button
-                  size="small"
-                  onClick={() => setShowChatDetailsModal(true)}
-                  variant="outlined"
-                  style={{ borderRadius: '20px', textTransform: 'none', borderColor: '#dfe6e9', color: '#7f8c8d' }}
-                >
-                  Chat Details
-                </Button>
+                <div style={{
+                  padding: '8px 16px',
+                  background: '#fdf6e3', // Active tab
+                  color: getChatIconColor(currentChat.id, currentChat.type),
+                  borderTop: `2px solid ${getChatIconColor(currentChat.id, currentChat.type)}`,
+                  fontSize: '0.9rem',
+                  display: 'flex', alignItems: 'center',
+                  cursor: 'default'
+                }}>
+                  <span style={{ marginRight: '8px', fontWeight: 'bold' }}>{currentChat.name}{currentChat.type === 'group' ? '' : '.msg'}</span>
+                  <span style={{ fontSize: '1.2em', cursor: 'pointer', marginLeft: '5px' }} onClick={() => setCurrentChat(null)}>×</span>
+                </div>
+                {/* Simulated inactive tabs */}
+                <div style={{ padding: '8px 16px', color: '#93a1a1', fontSize: '0.9rem', borderRight: '1px solid #d3d7cf' }}>
+                  config.json
+                </div>
               </Box>
 
-              <Box style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', background: '#eee8d5' }}>
-                <List>
-                  {messages.map((message) => (
-                    <ListItem key={message.id} style={{
-                      display: 'flex',
-                      justifyContent: message.userId === user.id ? 'flex-end' : 'flex-start',
-                      padding: '0.25rem 0'
-                    }}>
-                      <Box style={{
-                        maxWidth: '70%',
-                        padding: '0.75rem 1rem',
-                        borderRadius: '18px',
-                        borderTopRightRadius: message.userId === user.id ? '4px' : '18px',
-                        borderTopLeftRadius: message.userId === user.id ? '18px' : '4px',
-                        background: message.userId === user.id ? 'linear-gradient(135deg, #268bd2, #2aa198)' : '#fdf6e3',
-                        color: message.userId === user.id ? '#fdf6e3' : '#073642',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
-                      }}>
-                        {message.type !== 'private' && message.userId !== user.id && (
-                          <Typography variant="caption" style={{
-                            display: 'block',
-                            marginBottom: '0.25rem',
-                            fontWeight: '600',
-                            fontSize: '0.75rem',
-                            color: '#b58900'
-                          }}>
-                            {message.senderAlias || 'Unknown'}
-                          </Typography>
-                        )}
+              {/* Editor Main Area (Messages) */}
+              <Box style={{ flex: 1, padding: '10px 0', overflowY: 'auto', background: '#fdf6e3', fontFamily: '"Fira Code", monospace' }}>
+                <List disablePadding>
+                  {messages.map((message, index) => {
+                    const userIndent = getUserIndentation(message.userId);
+                    const syntaxColor = getUserSyntaxColor(message.userId);
+                    const isMe = message.userId === user.id;
+                    const indentSpaces = ' '.repeat(userIndent * 4); // 4 spaces per level
 
-                        <Typography variant="body1" style={{ wordBreak: 'break-word', fontSize: '0.95rem', lineHeight: '1.4' }}>
-                          {message.content}
-                        </Typography>
-                        <Typography variant="caption" style={{
-                          display: 'block',
-                          marginTop: '0.25rem',
-                          opacity: 0.7,
+                    return (
+                      <ListItem key={message.id} disableGutters style={{ alignItems: 'flex-start', padding: '2px 0' }}>
+                        {/* Line Number */}
+                        <div style={{
+                          width: '40px',
                           textAlign: 'right',
-                          fontSize: '0.7rem',
-                          color: message.userId === user.id ? 'rgba(255,255,255,0.8)' : '#bdc3c7'
+                          paddingRight: '15px',
+                          color: '#93a1a1',
+                          fontSize: '0.85rem',
+                          userSelect: 'none'
                         }}>
-                          {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </Typography>
-                      </Box>
-                    </ListItem>
-                  ))}
+                          {index + 1}
+                        </div>
+
+                        {/* Code Line Content */}
+                        <div style={{ flex: 1, paddingRight: '10px', overflowWrap: 'anywhere' }}>
+                          <span style={{ whiteSpace: 'pre' }}>{indentSpaces}</span>
+                          <span style={{ color: '#586e75' }}>// {message.senderAlias} [{new Date(message.timestamp).toLocaleTimeString()}]:</span>
+                          <br />
+                          <span style={{ whiteSpace: 'pre' }}>{indentSpaces}</span>
+                          <span style={{ color: syntaxColor }}>
+                            {isMe ? 'console.log("' : 'print("'}{message.content}{isMe ? '");' : '")'}
+                          </span>
+                        </div>
+                      </ListItem>
+                    );
+                  })}
                   <div ref={messagesEndRef} />
                 </List>
               </Box>
 
-              <Box style={{ padding: '1rem', background: '#eee8d5', borderTop: '1px solid #93a1a1' }}>
-                <form onSubmit={sendMessage} style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
-                  <TextField
-                    fullWidth
-                    variant="outlined"
-                    placeholder="Type a message..."
+              <Box style={{ padding: '5px 0', background: '#fdf6e3', borderTop: '2px solid #268bd2' }}>
+                <form onSubmit={sendMessage} style={{ display: 'flex', gap: '0', alignItems: 'center', paddingLeft: '10px' }}>
+                  <div style={{ color: '#268bd2', marginRight: '10px', fontSize: '1rem', fontWeight: 'bold' }}>&gt;</div>
+                  <input
+                    placeholder="Type a command (message)..."
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    size="small"
                     style={{
                       flex: 1,
-                      backgroundColor: '#fdf6e3',
-                      borderRadius: '4px',
-                      color: '#073642'
-                    }}
-                    InputProps={{
-                      style: { color: '#073642' }
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      outline: 'none',
+                      fontFamily: '"Fira Code", monospace',
+                      fontSize: '1rem',
+                      color: '#586e75',
+                      height: '30px'
                     }}
                   />
-                  <Button type="submit" variant="contained" style={{ background: '#268bd2', color: '#fdf6e3', height: '40px', boxShadow: 'none' }}>
-                    Send
-                  </Button>
+                  <Button type="submit" style={{ display: 'none' }}>Send</Button>
                 </form>
               </Box>
             </Box>
@@ -702,56 +741,32 @@ function ChatApp({ user, onLogout, showSnackbar }) {
                 Online Users
               </Typography>
 
-              <Box style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '1.25rem' }}>
+              <Box style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
                 {onlineUsers
-                  .filter(u => u.id !== user.id) // Don't show current user
+                  .filter(u => u.id !== user.id)
                   .map((onlineUser) => (
-                    <Paper key={onlineUser.id} style={{
-                      padding: '1.25rem',
+                    <Box key={onlineUser.id} style={{
+                      padding: '1rem',
+                      borderRadius: '4px',
+                      border: '1px solid #d3d7cf',
+                      backgroundColor: '#fdf6e3',
                       display: 'flex',
-                      justifyContent: 'space-between',
+                      flexDirection: 'column',
                       alignItems: 'center',
-                      borderRadius: '12px',
-                      transition: 'all 0.2s ease',
-                      cursor: 'pointer',
-                      border: '1px solid #eee8d5',
-                      backgroundColor: '#ffffff',
-                      boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+                      cursor: 'pointer'
                     }}
-                      onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 16px rgba(0,0,0,0.08)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.03)'; }}
+                      onClick={() => createPrivateChat(onlineUser.id)}
                     >
-                      <Box style={{ display: 'flex', alignItems: 'center' }}>
-                        <Avatar style={{
-                          backgroundColor: '#268bd2',
-                          marginRight: '1rem',
-                          width: '3.5rem',
-                          height: '3.5rem',
-                          fontSize: '1.25rem',
-                          fontWeight: 'bold'
-                        }}>
-                          {onlineUser.alias.charAt(0).toUpperCase()}
-                        </Avatar>
-                        <Box>
-                          <Typography variant="subtitle1" style={{ fontWeight: '700', color: '#073642' }}>{onlineUser.alias}</Typography>
-                          <Typography variant="caption" style={{ color: '#859900', fontWeight: '500' }}>Active Now</Typography>
-                        </Box>
-                      </Box>
-                      <IconButton
-                        size="small"
-                        onClick={() => createPrivateChat(onlineUser.id)}
-                        style={{ color: '#268bd2', background: '#e0f2f1' }}
-                      >
-                        <ChatIcon fontSize="small" />
-                      </IconButton>
-                    </Paper>
+                      <InsertDriveFileIcon style={{ color: '#268bd2', fontSize: '2rem', marginBottom: '0.5rem' }} />
+                      <Typography variant="subtitle2" style={{ fontFamily: 'inherit', fontWeight: 'bold' }}>{onlineUser.alias}.user</Typography>
+                      <Typography variant="caption" style={{ color: '#859900' }}>● Active</Typography>
+                    </Box>
                   ))}
-                {onlineUsers.filter(u => u.id !== user.id).length === 0 && (
-                  <Box style={{ gridColumn: '1 / -1', padding: '2rem', textAlign: 'center', background: '#eee8d5', borderRadius: '12px' }}>
-                    <Typography variant="body1" color="textSecondary" style={{ color: '#586e75' }}>No other users online right now.</Typography>
-                    <Typography variant="caption" color="textSecondary" style={{ color: '#93a1a1' }}>Invite your friends to join!</Typography>
-                  </Box>
 
+                {onlineUsers.filter(u => u.id !== user.id).length === 0 && (
+                  <Box style={{ padding: '20px', color: '#586e75' }}>
+                          /* No other users currently in the workspace */
+                  </Box>
                 )}
               </Box>
             </Box>

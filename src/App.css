@@ -1,4 +1,8 @@
-/* App.css - Antigravity Solarized Light Theme */
+/* App.css - VS Code "Antigravity Solarized Light" Theme */
+
+/* Import Monospace Font using Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&display=swap');
+
 :root {
   /* Solarized Palette */
   --base03: #002b36;
@@ -18,61 +22,73 @@
   --cyan: #2aa198;
   --green: #859900;
 
-  /* Theme Mappings */
-  --bg-primary: var(--base3);
-  --bg-secondary: var(--base2);
-  --bg-paper: #ffffff; /* Keeping clean white for distinct cards, or could be base3 */
-  --text-primary: var(--base02);
-  --text-secondary: var(--base01);
-  --primary-main: var(--blue);
-  --primary-dark: #1b6ca8; /* manually darkened blue */
-  --success: var(--green);
-  --error: var(--red);
-  --border: var(--base2);
+  /* Editor Semantics */
+  --editor-bg: var(--base3);
+  --sidebar-bg: var(--base2);
+  /* Explorer bg */
+  --activity-bar-bg: var(--base2);
+  /* Far left strip */
+  --tab-bg-active: var(--base3);
+  --tab-bg-inactive: #e6e1cf;
+  /* slightly darker base2 */
+  --text-primary: var(--base01);
+  --text-secondary: var(--base1);
+  --line-number: var(--base1);
+  --selection: #eee8d5;
+  --border: #d3d7cf;
 }
 
 body {
   margin: 0;
-  font-family: 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace;
+  /* Monospace is key */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: var(--bg-primary);
+  background-color: var(--editor-bg);
   color: var(--text-primary);
+  overflow: hidden;
+  /* App handles scroll */
 }
 
 .App {
-  text-align: center;
+  text-align: left;
 }
 
-/* Scrollbar styling for a premium feel */
+/* Scrollbar styling - Thin & Minimal */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--base2);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--base1);
-  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 0;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--base00);
+  background: rgba(0, 0, 0, 0.2);
 }
 
-/* Animations */
+/* Utility Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.3s ease-out forwards;
+  animation: fadeIn 0.2s ease-out;
 }
 
-/* Common Classes for consistency if used */
-.text-primary { color: var(--text-primary) !important; }
-.text-secondary { color: var(--text-secondary) !important; }
-.bg-primary { background-color: var(--primary-main) !important; }
+/* Login Page Override - Keep it clean but monospaced */
+.login-container {
+  font-family: 'Fira Code', monospace;
+}
