@@ -41,6 +41,7 @@ import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
 import SourceIcon from '@mui/icons-material/Source';
 import TerminalIcon from '@mui/icons-material/Terminal';
 import './App.css';
+import { apiUrl, socketUrl } from './config';
 
 // IDE Color Helpers
 const WARM_COLORS = ['#b58900', '#cb4b16', '#dc322f', '#d33682']; // Yellow, Orange, Red, Magenta
@@ -71,8 +72,8 @@ const getUserIndentation = (userId) => {
   // Indentation levels: 0 to 3
   return stringHash(userId) % 4;
 };
-const API_URL = process.env.REACT_APP_API_URL || 'http://10.144.60.204:5000';
-const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://10.144.60.204:5000';
+const API_URL = apiUrl;
+const SOCKET_URL = socketUrl;
 
 function LoginPage({ onLogin }) {
   const [alias, setAlias] = useState('');
