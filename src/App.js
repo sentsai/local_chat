@@ -169,10 +169,11 @@ function ChatApp({ user, onLogout, showSnackbar }) {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [showCreateGroupModal, setShowCreateGroupModal] = useState(false);
-  const [showChatDetailsModal, setShowChatDetailsModal] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [profileAnchorEl, setProfileAnchorEl] = useState(null);
+  const [showLeaveChatConfirm, setShowLeaveChatConfirm] = useState(false);
+  const [showChatDetailsModal, setShowChatDetailsModal] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState({});
   const messagesEndRef = useRef(null);
 
@@ -285,6 +286,42 @@ function ChatApp({ user, onLogout, showSnackbar }) {
           }
           return prev;
         });
+      });
+
+      // Handle when another user leaves a chat
+      newSocket.on('user_left_chat', (data) => {
+        const { chatId, userId, userAlias, remainingMembers } = data;
+        
+        // If we're currently in this chat, show a notification
+        if (currentChatRef.current && currentChatRef.current.id === chatId) {
+          showSnackbar(`${userAlias} left the chat`, 'info');
+        }
+        
+        // Update chat members if we have the chat details
+        setChats(prev => prev.map(chat => {
+          if (chat.id === chatId && chat.members) {
+            return {
+              ...chat,
+              members: chat.members.filter(memberId => memberId !== userId)
+            };
+          }
+          return chat;
+        }));
+      });
+
+      // Handle when we are removed from a chat (by leaving or being removed)
+      newSocket.on('chat_removed', (data) => {
+        const { chatId } = data;
+        
+        // Remove the chat from our list
+        setChats(prev => prev.filter(chat => chat.id !== chatId));
+        
+        // If we're currently viewing this chat, close it
+        if (currentChatRef.current && currentChatRef.current.id === chatId) {
+          setCurrentChat(null);
+          setMessages([]);
+          showSnackbar('You have been removed from this chat', 'info');
+        }
       });
 
       newSocket.on('disconnect', () => {
@@ -443,6 +480,31 @@ function ChatApp({ user, onLogout, showSnackbar }) {
 
   const handleProfileClose = () => {
     setProfileAnchorEl(null);
+  };
+
+  const handleLeaveChat = async () => {
+    if (!currentChat) return;
+    
+    try {
+      const response = await axios.delete(`${API_URL}/api/chats/${currentChat.id}/members/${user.id}`);
+      
+      if (response.data.success) {
+        // Remove chat from local list
+        setChats(prev => prev.filter(chat => chat.id !== currentChat.id));
+        
+        // Clear current chat
+        setCurrentChat(null);
+        setMessages([]);
+        
+        // Show success message
+        showSnackbar(`Successfully left chat "${currentChat.name}"`, 'success');
+      }
+    } catch (err) {
+      console.error('Error leaving chat:', err);
+      showSnackbar(err.response?.data?.error || 'Error leaving chat', 'error');
+    } finally {
+      setShowLeaveChatConfirm(false);
+    }
   };
 
   const handleBackClick = () => {
@@ -643,24 +705,47 @@ function ChatApp({ user, onLogout, showSnackbar }) {
               <Box style={{
                 display: 'flex',
                 background: '#eee8d5',
-                borderBottom: '1px solid #d3d7cf'
+                borderBottom: '1px solid #d3d7cf',
+                justifyContent: 'space-between',
+                alignItems: 'center'
               }}>
-                <div style={{
-                  padding: '8px 16px',
-                  background: '#fdf6e3', // Active tab
-                  color: getChatIconColor(currentChat.id, currentChat.type),
-                  borderTop: `2px solid ${getChatIconColor(currentChat.id, currentChat.type)}`,
-                  fontSize: '0.9rem',
-                  display: 'flex', alignItems: 'center',
-                  cursor: 'default'
-                }}>
-                  <span style={{ marginRight: '8px', fontWeight: 'bold' }}>{currentChat.name}{currentChat.type === 'group' ? '' : '.msg'}</span>
-                  <span style={{ fontSize: '1.2em', cursor: 'pointer', marginLeft: '5px' }} onClick={() => setCurrentChat(null)}>×</span>
-                </div>
-                {/* Simulated inactive tabs */}
-                <div style={{ padding: '8px 16px', color: '#93a1a1', fontSize: '0.9rem', borderRight: '1px solid #d3d7cf' }}>
-                  config.json
-                </div>
+                <Box style={{ display: 'flex' }}>
+                  <div style={{
+                    padding: '8px 16px',
+                    background: '#fdf6e3', // Active tab
+                    color: getChatIconColor(currentChat.id, currentChat.type),
+                    borderTop: `2px solid ${getChatIconColor(currentChat.id, currentChat.type)}`,
+                    fontSize: '0.9rem',
+                    display: 'flex', alignItems: 'center',
+                    cursor: 'default'
+                  }}>
+                    <span style={{ marginRight: '8px', fontWeight: 'bold' }}>{currentChat.name}{currentChat.type === 'group' ? '' : '.msg'}</span>
+                    <span style={{ fontSize: '1.2em', cursor: 'pointer', marginLeft: '5px' }} onClick={() => setCurrentChat(null)}>×</span>
+                  </div>
+                  {/* Simulated inactive tabs */}
+                  <div style={{ padding: '8px 16px', color: '#93a1a1', fontSize: '0.9rem', borderRight: '1px solid #d3d7cf' }}>
+                    config.json
+                  </div>
+                </Box>
+                
+                {/* Leave Chat Button */}
+                {currentChat && (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<ExitIcon />}
+                    onClick={() => setShowLeaveChatConfirm(true)}
+                    style={{
+                      marginRight: '10px',
+                      color: '#dc322f',
+                      borderColor: '#dc322f',
+                      fontSize: '0.8rem',
+                      textTransform: 'none'
+                    }}
+                  >
+                    Leave Chat
+                  </Button>
+                )}
               </Box>
 
               {/* Editor Main Area (Messages) */}
@@ -885,6 +970,35 @@ function ChatApp({ user, onLogout, showSnackbar }) {
             }}
           >
             Open Chat
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Leave Chat Confirmation Dialog */}
+      <Dialog
+        open={showLeaveChatConfirm}
+        onClose={() => setShowLeaveChatConfirm(false)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Leave Chat</DialogTitle>
+        <DialogContent>
+          <Typography variant="body1">
+            Are you sure you want to leave the chat "{currentChat?.name}"?
+          </Typography>
+          <Typography variant="body2" color="textSecondary" style={{ marginTop: '10px' }}>
+            You will lose access to this chat and its message history. This action cannot be undone.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowLeaveChatConfirm(false)}>Cancel</Button>
+          <Button 
+            onClick={handleLeaveChat} 
+            variant="contained" 
+            color="error"
+            style={{ backgroundColor: '#dc322f' }}
+          >
+            Leave Chat
           </Button>
         </DialogActions>
       </Dialog>

@@ -539,6 +539,57 @@ def get_chat_info(chat_id):
     conn.close()
     return jsonify(chat)
 
+@app.route('/api/chats/<int:chat_id>/members/<string:user_id>', methods=['DELETE'])
+def leave_chat(chat_id, user_id):
+    """Remove a user from a chat (soft delete)."""
+    conn = sqlite3.connect(DATABASE)
+    cursor = conn.cursor()
+    
+    try:
+        # Check if user is a member of the chat
+        cursor.execute('SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?', (chat_id, user_id))
+        if not cursor.fetchone():
+            conn.close()
+            return jsonify({'error': 'User is not a member of this chat'}), 404
+        
+        # Get user alias before removing
+        cursor.execute('SELECT alias FROM users WHERE id = ?', (user_id,))
+        user_alias = cursor.fetchone()[0]
+        
+        # Remove user from chat members
+        cursor.execute('DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?', (chat_id, user_id))
+        
+        # Get remaining members count
+        cursor.execute('SELECT COUNT(*) FROM chat_members WHERE chat_id = ?', (chat_id,))
+        remaining_members = cursor.fetchone()[0]
+        
+        conn.commit()
+        
+        # Emit event to notify other chat members
+        socketio.emit('user_left_chat', {
+            'chatId': chat_id,
+            'userId': user_id,
+            'userAlias': user_alias,
+            'remainingMembers': remaining_members
+        }, room=f'chat_{chat_id}')
+        
+        # Also notify the user who left
+        socketio.emit('chat_removed', {
+            'chatId': chat_id
+        }, room=f'user_{user_id}')
+        
+        return jsonify({
+            'success': True,
+            'message': f'Successfully left chat {chat_id}',
+            'remainingMembers': remaining_members
+        }), 200
+        
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'error': str(e)}), 500
+    finally:
+        conn.close()
+
 # SocketIO Events
 @socketio.on('connect')
 def handle_connect():
